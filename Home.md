@@ -1,280 +1,335 @@
-# Bamboo帮助文档
+# Bamboo说明文档
 
-Bamboo程序的主要功能是对基因组数据进行有参考基因组和无参考基因组分析，并生成相应的报告。程序包含多个模块，每个模块负责特定的功能。本文档包括Bamboo的架构、使用说明和生成图片的解读：
+## 基本介绍
+    
+Bamboo是一款专门为三代测序数据开发的质控工具，支持无参（reference-free, or pre-alignment）或有参（reference-based, or post-alignment）QC，支持 fastq 或 bam 格式文件作为输入，根据不同的输入组合以启动不同的分析模式：
 
-## Bamboo程序架构
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/Workflow.png)
 
-- `main.py`：主程序入口，负责解析命令行参数并调用相应的功能模块。
+即：
 
-- `alignment.py`：多进程的有参分析模块，负责处理BAM文件和参考基因组。
+- Fastq only：无参QC
+- Bam & ref.fa：有参QC
+- Fastq & ref.fa：无参&有参QC
 
-- `sequence.py`：无参分析模块，负责处理FASTQ文件。
+分析完成后分别会得到以下结果：
 
-- `plot.py`：画图模块，负责生成各种统计图表。
+[Reference-free QC](#无参qc)：
 
-## 主程序模块（main.py）
+- [Sequencing summary](#sequencing-summary)：以表格形式展示从fastq文件统计得到的全局测序数据信息，包括Total reads、Total bases等；
+- [Sequence length](#sequence-length)：以图形可视化展示从fastq文件统计得到的read长度分布信息；
+- [Sequence quality](#sequence-quality)：以图形可视化展示从fastq文件统计得到的read/base测序质量分布信息；
+- [Sequence content](#sequence-content)：以图形可视化展示从fastq文件统计得到的read的碱基组成信息，包括A/T/C/G碱基组成、GC含量等；
 
-主程序模块负责解析命令行参数并调用其他模块的函数来完成具体的任务。主要包括以下几个部分：
+[Reference-based QC](#有参qc)：
 
-### 命令行参数解析
+- [Mapping summary](#mapping-summary)：以表格形式展示从bam文件得到的全局比对信息，包括Total reads、Unmapped reads等；
+- [Coverage and bias](#coverage-and-bias)：以图形可视化展示从bam文件统计得到的基因组覆盖信息，包括全基因组覆盖度、覆盖度分布等；
+- [Sequence accuracy](#sequence-accuracy)：以图形可视化展示从bam文件统计得到的read准确率/一致性信息，包括read准确率分布、总体错误水平等；
+- [Low complexity regions](#low-complexity-regions)：以图形可视化展示从bam文件统计得到的低复杂度区域，即homo/heteropolymer区域的测序错误模式，以及它们对测序错误的贡献度；
 
-使用`argparse`库解析用户输入的命令行参数，支持以下主要参数：
+## 安装
 
-#### 通用参数
+## 基本使用
 
-- `--output_dir`：输出目录路径。
-- `--sample_size`：抽样大小，默认十万条序列。
-- `--seed`：随机种子。
-- `--keep-intermediates`：保留分析中间产生的临时文件，包括抽样产生的reads和bam分析中reads的错误信息。
+### 无参QC模式
 
-#### 有参分析参数
+若只提供fastq文件，则执行无参QC，命令示例如下：
 
-- `--bam_path`：输入的BAM文件路径。
-- `--reference_path`：参考基因组的FASTA文件路径。
-- `--realign`：是否重新比对BAM文件，对于未使用minimap --eqx参数比对得到的bam文件，必须使用该参数才可以进行bam文件的有参分析。
-- `--minimap2_path`：Minimap2可执行文件路径。
-- `--samtools_path`：Samtools可执行文件路径。
+```python
+bamboo -i input1.fastq input2.fastq -o output_dir --sample_size 50000 --seed 123
+```
 
-#### 无参分析参数
+其中，
 
-- `--sequence_path`：输入的FASTQ文件路径。
+`-i/--sequence_path`：指定fastq文件（可以是纯文本或gz文件）路径，可以给定一个或多个文件，文件之间用空格分隔开。注意：无论给定的是一个还是多个fastq文件，最终都会被合并成一个文件进行处理；
 
-### 工具检查
+`-o/--output_dir`：指定输出目录，会在该目录下创建一个名叫sequence的子目录来保存分析结果；
 
-通过`which`函数检查依赖工具（如`samtools`和`minimap2`）是否安装，如果未安装则发出警告或错误提示。
+`--sample_size`：指定抽样量，默认为1e5，也可以设定为-1以不执行抽样；
 
-### 路径和目录检查
+`--seed`：指定随机抽样过程的随机数种子；
 
-检查输出目录是否存在，如果不存在则本程序自动新建，如果目录已存在但不为空则报错。
+### 有参QC模式
 
-### 任务执行
+若同时提供bam文件和ref.fa，则执行有参QC，命令示例如下：
 
-根据用户输入的参数，决定执行以下任务之一：
+```python
+   bamboo -b input.bam -r reference.fasta -o output_dir --realign
+```
 
-- **无参考基因组分析（Sequence Analysis）**：处理FASTQ文件，执行无参分析。
-- **基于基因组的分析（Alignment Analysis）**：处理BAM文件和参考基因组，执行比对分析。
-- **包括无参和有参的综合分析（Sequence and Alignment Analysis）**:输入fastq文件和参考基因组，程序自动进行无参分析，比对和基于基因组的分析。
+其中，
 
-## 无参分析模块（sequence.py）
+`-b/--bam_path`：指定bam文件路径，要求输入的bam文件满足两个条件：1）CIGAR列中以`=`或`X`区分展示`M`状态；2）不包含secondary alignment。若不满足其中的任意一个条件，请添加--realign参数以调用minimap2进行重新比对；
 
-无参分析模块主要用于对FASTQ文件进行分析，包含以下功能：
+`-r/--reference_path`：指定参考序列的fasta文件（可以是纯文本或gz文件）路径；
 
-### 数据采样
+`-o/--output_dir`：指定输出目录，会在该目录下创建一个名叫alignment的子目录来保存分析结果；
 
-对输入的FASTQ文件进行蓄水池抽样，确保随机且均匀地选取子集。
+`--realign`：调用minimap2进行重新比对；
 
-### 质量值计算
-基于fastq提供的碱基quality信息进行计算
+### 无参&有参QC模式
 
-### 测序深度计算
+若同时提供fastq文件和ref.fa，则执行无参&有参QC，命令示例如下：
 
-### 序列组成信息计算
-包括reads的GC含量和各种类碱基在末端的占比，homopolymer、heteropolymer统计等
+```python
+bamboo \
+-i input.fastq.gz -r reference.fasta.gz \
+-o test_bamboo_fastqtobam2 \
+--sample_size 10000 \
+-t 4 \
+--align_all \
+--minimap2_args "-ax map-ont --eqx --secondary=no -t 8"
+```
 
-### 生成报告和图表
+其中，
 
-通过`plot_*`系列函数生成分析图表
+`-o/--output_dir`：指定输出目录，会在该目录下创建两个分别名叫sequence和alignment的子目录来保存分析结果；
 
-### 无参分析图表
+`-t/--threads`：指定并行线程数；
 
-以下是无参分析中生成的主要图表及其意义：
+`--align_all`：在执行有参QC之前，会调用minimap2执行参考基因组比对，默认情况下使用抽样后的fastq文件进行比对，若设置该参数，则会使用原始fastq文件进行比对；
 
-#### Fastq_Summary_Table
+`--minimap2_args`：设置调用minimap2执行参考基因组比对时的参数组合，默认为“`-ax map-ont --eqx --secondary=no -t 8`”；
 
-无参分析得到的表格（对应文件fastq_overall_stat.txt）
-| Total_reads | Total_bases | Total_bases |Average_read_quality | Read N50 | Average_read_length |<1kb read proportion|<2kb read proportion|<5kb read proportion|<10kb read proportion|<50kb read proportion|
-|----------|----------|----------|----------|----------|----------|----------|----------|----------|----------|----------|
-| 	250 | 	3709410 |50.92 |29.10|	14783|	14837.64|0.00|0.00|0.00|0.00|1.00|
+## 结果说明/解读
 
+我们提供了一个示例网页报告，你可以下载到本地后，用浏览器打开查看
 
-#### Base Quality Distribution
-（对应文件read_head_quality.png、read_tail_quality.png）  
-这两张图展示了每个碱基位置的平均质量值分布情况。x轴表示从5'端或3’端起始的相对位置，y轴表示该位置所有reads的平均质量值。
+### 无参QC
 
-![Base Quality Distribution](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/length_and_quality/qc_ref_free_head_qua.png)
-![Base Quality Distribution](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/length_and_quality/qc_ref_free_tail_qua.png)
+#### Sequencing summary
 
-#### Cumulative Base Fraction
-（对应文件cumulative_plot.png）  
-这张图展示了读取长度的累积碱基分数分布情况。将所有reads按长度从长到短排序，y轴表示累计长度占总碱基数的比例，x轴表示此时最短的read长度。虚线表示总碱基数50%的位置。
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequencing_summary.png)
 
-![Cumulative Base Fraction](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/length_and_quality/cumulative_plot.png)
+相关统计数据保存在`<outdir>/sequence/fastq_overall_stat.txt`
 
-#### Quality_Distribution_Across_Read
-（对应文件quality_distribution_across_read.png）  
-此图展示了reads在相对位置的质量值分布。横坐标表示reads的百分比位置，纵坐标表示所有reads在该百分比位置碱基的平均质量值。
+#### Sequence length
 
-![quality_distribution_across_read](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/length_and_quality/quality_distribution_across_read.png)
+**Sequence length**
 
-#### Read Quality Distribution
-（对应文件quality_distribution.png）  
-此图展示了reads质量值的分布情况。横坐标表示reads的质量值，纵坐标表示具有该质量值的reads数量。
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_length_01.png)
 
-![Read Quality Distribution](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/length_and_quality/quality_distribution.png)
+这张图展示了read长度的分布情况，横坐标表示read长度，纵坐标表示具有该长度的read数量
 
-#### Read Length Distribution
-（对应文件length_distribution.png ）  
-这张图展示了读取长度的分布情况。横坐标表示read长度，纵坐标表示具有该长度的reads数量。
+**Read length & quality**
 
-![Read Length Distribution](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/length_and_quality/length_distribution.png)
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_length_02.png)
 
-#### Read Length vs Quality
-（对应文件read_length_vs_quality.png ）  
-这张图展示了读取长度与质量值的关系。横坐标表示read长度，纵坐标表示质量值。颜色深浅表示该位置reads的密度，密集度越高颜色越深。
+这张图展示了read长度与质量值的关系，横坐标表示read长度，纵坐标表示质量值。颜色深浅表示该位置（对应长度与质量）reads的密度，密集度越高颜色越深
 
-![Read Length vs Quality](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/length_and_quality/read_len_vs_q.png)
+Cumulative base fraction
 
-### Read Content Metrics
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_length_03.png)
 
-#### Base Content in the end
-（对应文件head_base_content.png、tail_base_content.png）  
-这两张图展示了reads末端各种碱基的占比。横坐标表示从末端起始的位置，纵坐标表示各碱基的比例。
-![head_base_content](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/read_content/head_base_content.png)
-![tail_base_content](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/read_content/tail_base_content.png)
+这张图展示了read长度的累积碱基分数分布情况，即长度大于等于n bp的reads的总数据量占比。虚线位置表示这些reads的N50长度。
 
-#### Per-read GC Content
-（对应文件reads_gc.png ）  
-这张图展示了每个读取的GC含量分布情况。横坐标表示GC含量百分比，纵坐标表示具有该GC含量的reads数量。此图的主要目的是观察reads的GC含量分布趋势。
-![Per-read GC Content](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/read_content/reads_gc.png)
+#### Sequence quality
 
-#### Homopolymer Lengths
-（对应文件homo_len_dis.png ）  
-这张图展示了Homopolymer长度的分布情况。横坐标表示从reads末端起始的位置，纵坐标表示在该位置各种homopolymer的累计长度。例如，如果read1中位置900-910是由A形成的polymer，则900到910位置的累积长度会增加10。
-![Homopolymer Lengths](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/read_content/homopolymer_length_distribution.png)
+**Read quality**
 
-#### Homopolymer Events
-（对应文件homopolymer_event_distribution.png ）  
-这张图展示了Homopolymer事件的分布情况。横坐标表示从reads末端起始的位置，纵坐标表示在该位置各种homopolymer的累计发生次数。例如，如果read1中位置900-910是由A形成的polymer，则900到910位置的事件数会增加1。
-![Homopolymer Events](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/read_content/homopolymer_event_distribution.png)
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_quality_01.png)
 
-#### Heteropolymer Lengths
-（对应文件 heteropolymer_length_distribution.png）  
-这张图展示了二聚体长度的分布情况。横坐标表示从reads末端起始的位置，纵坐标表示在该位置各种dimer的累计长度。例如，如果read1中位置900-910是由AT形成的polymer，则900到910位置的累计长度会增加10。
-![Heteropolymer Lengths](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/read_content/heteropolymer_length_distribution.png)
+此图展示了reads质量值的分布情况。横坐标表示reads的质量值，纵坐标表示具有该质量值的reads数量。一条read的质量值的计算方法为：先计算各碱基错误的均值q’ ，然后按照公式-10 log q’转换成Phred Q
 
-#### Heteropolymer Events
-（对应文件heteropolymer_event_distribution.png ）  
-这张图展示了二聚体事件的分布情况。横坐标表示从reads末端起始的位置，纵坐标表示在该位置各种dimer的累计发生次数。例如，如果read1中位置900-910是由AT形成的polymer，则900到910位置的事件数会增加1。
-![Heteropolymer Events](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/read_content/heteropolymer_event_distribution.png)
+Base quality in relative position
 
-#### Homopolymer Frequency per 10kb
-（对应文件homopolymer_frequency_per10kb.png ）  
-这张图展示了每10kb区域内同源区的频率。横坐标表示homopolymer的长度，纵坐标表示不同种类homopolymer在每10kb内的发生次数。
-![Homopolymer Frequency per 10kb](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/read_content/homopolymer_frequency_per10kb.png)
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_quality_02.png)
 
-#### Heteropolymer Frequency per 10kb
-（对应文件heteropolymer_frequency_per10kb.png ）  
-这张图展示了每10kb区域内二聚体的频率。横坐标表示dimer的长度，纵坐标表示不同种类dimer在每10kb内的发生次数。
+此图展示了reads在相对位置的碱基质量值分布。横坐标表示reads的百分比位置，纵坐标表示所有reads在该百分比位置碱基的平均质量值。
 
-![Dimer Frequency per 10kb](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/read_content/heteropolymer_frequency_per10kb.png)
+**Base quality in 5’/3’ ends**
 
-## 有参分析模块（alignment.py）
- 
-比对分析模块主要用于对BAM文件和参考基因组进行分析，包含以下功能：
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_quality_03.png)
 
-### 错误统计
+这两张图展示了reads首尾或5’/3’端1000 bp内，每个碱基位置的平均碱基质量值分布情况。x轴表示从5'端或3’端起始的相对位置，y轴表示该位置所有reads的平均碱基质量值。
 
-通过解析比对中的CIGAR操作，识别插入、缺失和错配的位置和序列。
+#### Sequence content
 
-### 对reads分正负链进行分析
+**Base content in 5’/3’ ends**
 
-### homopolymer和heteropolymer错误统计
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_content_01.png)
 
-### 比对覆盖度和GC含量计算
+以上两张图展示了reads首尾或5’/3’端1000 bp内，4种碱基（ATCG）的占比。x轴表示从5'端或3’端起始的相对位置，y轴表示各碱基的比例。
 
-分析BAM文件的覆盖度、GC含量等信息，并生成相关的统计数据。
+**Read GC content**
 
-### 生成报告和图表
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_content_02.png)
 
-通过`make_plots`函数生成各类分析图表，并通过`organize_and_generate_html`函数生成HTML报告。
+这张图展示了每个reads的GC含量分布情况。横坐标表示GC含量百分比，纵坐标表示具有该GC含量的reads数量。
 
-### 有参分析图表
+**Homo/heteropolymer in 3’ ends**
 
-以下是有参分析中生成的主要图表及其意义：
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_content_03.png)
 
-#### Bam_Table
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_content_04.png)
 
-基于参考基因组分析得到的表格  
-（对应文件bam_info.txt）  
-| Total_reads | Unmapped_reads | Secondary_alignment_reads |Supplementary_alignment_reads | Forward_strand_reads | Reverse_strand_reads |Mismatch_count|Mismatch_error_rate(percent)|Deletion_count|Deletion_error_rate(percent) |Insertion_count|Insertion_error_rate(percent)|Overall_error_count|Overall_error_rate(percent)|
-|----------|----------|----------|----------|----------|----------|----------|----------|----------|----------|----------|----------|----------|----------|
-| 4981 | 97 |0 |184|2573|2408|133232|1.36|334018|3.40|124587|1.27|591837|6.02|
+以上4张图分布展示了reads 3’ 端1000 bp内，Homo/Heteropolymer的事件（events）频率和长度（length）的分布情况。横坐标表示相对于reads末端起始的位置，纵坐标表示在该位置各种Homo/Heteropolymer的累积事件频率或累积长度。例如，如果read1中位置900-910是由A形成的homopolymer，则900到910位置的累积事件频率会增加1，累积长度会增加10
 
-#### Chromosome Coverage with Separation
-（对应文件whole_genome_coverage.png）  
+**Homo/heteropolymer occurrences**
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_content_05.png)
+
+以上两张图展示了平均每10kb区域内Homo/Heteropolymer事件的发生频率。横坐标表示Homo/Heteropolyme的长度，纵坐标表示不同种类Homo/Heteropolyme在每10kb内的发生次数
+    
+### 有参QC
+
+#### Mapping summary
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Mapping_summary.png)
+
+相关统计数据保存在`<outdir>/alignment/bam_info.txt`
+
+#### Coverage and bias
+
+**Coverage along chromosomes**
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Coverage_bias_01.png)
+
 此图展示了基因组各染色体的覆盖情况，每条染色体占一行，横坐标是染色体位置（以Mb为单位），纵坐标代表该位置的测序深度。图中使用颜色区分不同染色体，以帮助识别高覆盖和低覆盖区域，评估数据的完整性和均匀性。
 
-![Chromosome Coverage with Separation](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/error_and_bias/whole_genome_coverage.png)
+注意：
 
-#### GC Content Distribution
-（对应文件gc_distribution.png ）  
-此图展示了查询序列和参考序列的GC含量分布情况。横坐标是GC含量的百分比，纵坐标是该GC含量区间的密度，图中对比了查询序列和参考序列的GC含量分布，帮助评估数据的一致性和偏好性。
+（1）由于图片分辨率的原因，不可能展示原始每个碱基的实际覆盖深度，故实际展示的覆盖深度为一定窗口内的平均覆盖深度。
 
-![GC Content Distribution](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/error_and_bias/gc_distribution.png)
+（2）为了提供更为有信息的统计结果，会对过短的染色体或contig进行过滤而不展示。
 
-#### GC Content vs Coverage
-（对应文件gc_vs_coverage.png）  
+（3）若在无参&有参QC分析模式下，默认会使用随机抽样的序列进行比对并进行下游的分析，故深度相关信息是基于该抽样结果得到的，并按照抽样比例进行了等比例放大，以近似估计原始全数据的情况，而非原始全数据，此时的深度相关的统计结果并不能完全反映原始全数据的真实情况，请注意！为此，我们在网页报告的对应部分，以更为醒目的方式给出了提示：
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Coverage_bias_02.png)
+
+即折叠图片的展示，并给出提示框，若想要查看图片需要点击Display image按钮以展开显示图片，但是图片上会加上Demo字样的水印，该水印仅是网页蒙版效果，不影响用户右键保存以得到无水印的原图片
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Coverage_bias_03.png)
+
+若想要在该分析模式下，得到原始全数据的真实情况，可以添加`--align_all`参数，不过进行全数据的比对和下游分析可能带来较大的计算开销
+
+**Coverage fraction**
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Coverage_bias_04.png)
+
+此图展示了基因组达到不同覆盖深度（≥ n X）的区域的占比。横坐标是覆盖深度，纵坐标是达到该覆盖深度的基因组比例，帮助评估测序数据的覆盖度和均匀性。
+
+注意，若在无参&有参QC分析模式下，默认会使用随机抽样的序列进行比对并进行下游的分析，故深度相关信息是基于该抽样结果得到的，并按照抽样比例进行了等比例放大，以近似估计原始全数据的情况，而非原始全数据，此时的深度相关的统计结果并不能完全反映原始全数据的真实情况，请注意！
+
+更为详细的说明，请查看Coverage along chromosomes部分
+
+**GC content vs. coverage depth**
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Coverage_bias_05.png)
+
 此图展示了GC含量与覆盖深度之间的关系。横坐标是基因组区间的GC含量百分比，纵坐标是这些区间的测序深度。图中虚线表示平均覆盖深度，颜色深浅表示数据点的密度分布，边缘的直方图分别表示GC含量区间和覆盖深度区间的分布数量。
 
-![GC Content vs Coverage](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/error_and_bias/gc_vs_coverage.png)
+注意，若在无参&有参QC分析模式下，默认会使用随机抽样的序列进行比对并进行下游的分析，故深度相关信息是基于该抽样结果得到的，并按照抽样比例进行了等比例放大，以近似估计原始全数据的情况，而非原始全数据，此时的深度相关的统计结果并不能完全反映原始全数据的真实情况，请注意！
 
-#### Genome_Fraction_Coverage
-（对应文件Genome_Fraction_Coverage.png）  
-此图展示了基因组在不同覆盖深度下的区域所占比例。横坐标是覆盖深度，纵坐标是达到该覆盖深度的基因组比例，帮助评估测序数据的覆盖度和均匀性。
+更为详细的说明，请查看Coverage along chromosomes部分
 
-![Genome_Fraction_Coverage](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/error_and_bias/Genome_Fraction_Coverage.png)
+#### Sequence accuracy
 
-#### Per-read Identity
-（对应文件per_read_error.png）  
-此图展示了每个read的比对准确率分布情况。横坐标是read比对到参考基因组的一致性百分比，纵坐标是具有该一致性的reads比例。此图帮助评估读取的比对准确性。
+**Read accuracy**
 
-![Per-read Identity](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/error_and_bias/per_read_error.png)
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Sequence_accuracy_01.png)
 
-#### Overall Error Rates
-（对应文件overall_error_rate.png ）  
-此图展示了不同类型错误（插入、缺失、错配）的整体错误率分布。横坐标是不同错误类型（插入、缺失、错配），纵坐标是百分比错误率，帮助用户了解不同错误类型在总体错误中的比例。
+此图展示了read的准确率分布情况。read的准确率基于参考基因组的比对结果计算得到，即match bases/read align length。横坐标是read比对到参考基因组的一致性百分比，纵坐标是具有该一致性的reads比例。此分析用以帮助用户评估测序数据的准确性。
 
-![Overall Error Rates](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/error_and_bias/overall_error_rate.png)
+**Overall error rate**
 
-#### Indel Sizes
-（对应文件indel.png ）  
-此图展示了插入和缺失错误的大小分布情况。横坐标是插入或缺失的长度（bp），纵坐标是该长度的插入或缺失错误在所有插入或缺失错误中的比例。图中使用不同颜色区分插入和缺失错误。
-![Indel Sizes](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/error_and_bias/indel.png)
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Sequence_accuracy_02.png)
 
-#### Substitution Errors
-（对应文件substitution_error_profile.png ）  
-此图展示了替换错误的分布情况。纵坐标是不同种类的替换（如A→G，C→T等），横坐标是每种替换发生的错误率（百分比），帮助用户了解不同类型替换错误的发生频率。
+此图展示了不同类型错误（插入insertion、缺失deletion、错配mismatch）的整体错误率分布。横坐标是不同错误类型（插入、缺失、错配），纵坐标是百分比错误率，该分析用以帮助用户了解当前测序数据的整体错误率水平。
 
-![Substitution Errors](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/error_and_bias/substitution_error_profile.png)
+**Read quality vs. error-rate**
 
-#### Homopolymer Errors
-（对应文件homo_error_overall.png、homo_error_subplot.png ）  
-此图展示了同源区长度的误差分布，帮助用户识别特定长度的同源区错误情况。横坐标是参考序列中同源区的长度，纵坐标是reads中对应位置的不同情况占比。黄色代表长度正确，蓝色系代表缺失，红色系代表插入，灰色代表复杂错误。单独的图是不区分同源区种类的总体错误，子图则是细分各个同源区种类的错误。
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Sequence_accuracy_03.png)
 
-![Homopolymer Errors](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/homopolymer_and_dimer/homo_error_overall.png)
-![Homopolymer Errors](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/homopolymer_and_dimer/homo_error_subplot.png)
+此图展示了read错误率与质量值之间的关系。横坐标为read质量值，纵坐标为read错误率，计算公式为：1 -match bases/read align length。Expectation直线为标准参考线，即read错误率与质量值若完全对应的情况下，应该落在这条直线上。
 
-#### Heteropolymer Errors
-（对应文件dimer_error_overall.png、dimer_error_subplot.png ）  
-此图展示了二聚体长度的误差分布，帮助用户识别特定长度的二聚体错误情况。横坐标是参考序列中二聚体的长度，纵坐标是reads中对应位置的不同情况占比。黄色代表长度正确，蓝色系代表缺失，红色系代表插入，灰色代表复杂错误。单独的图是不区分二聚体种类的总体错误，子图则是细分各个二聚体种类的错误。
+此分析用以帮助用户了解read错误率与质量值之间的关系，以及评估fastq文件中给出的质量值是否准确。
 
-![Heteropolymer Errors](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/homopolymer_and_dimer/dimer_error_overall.png)
-![Heteropolymer Errors](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/homopolymer_and_dimer/dimer_error_subplot.png)
+**Substitution errors**
 
-#### Homopolymer Errors Heatmap
-（对应文件homo_heatmap_overall.png、homo_heatmaps_subplot.png）  
-此图展示了同源区长度的误差分布热图，帮助用户识别特定长度的同源区错误情况。横坐标是查询序列中的同源区长度，纵坐标是参考序列中的同源区长度，颜色深浅表示错误率高低。单独的图是不区分同源区种类的总体错误，子图则是细分各个同源区种类的错误。
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Sequence_accuracy_04.png)
 
-![Homopolymer Errors](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/homopolymer_and_dimer/homo_heatmap_overall.png)
-![Homopolymer Errors](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/homopolymer_and_dimer/homo_heatmaps_subplot.png)
+此图展示了碱基替换（substitution）错误事件发生频率的分布情况。纵坐标是不同种类的碱基替换事件（如A→G，C→T等），横坐标是每种替换发生的错误率（百分比），帮助用户了解不同类型替换错误的发生频率。
 
-#### Heteropolymer Errors Heatmap
-（对应文件dimer_heatmap_overall.png、dimer_heatmaps_subplot.png ）  
-此图展示了二聚体长度的误差分布热图，帮助用户识别特定长度的二聚体错误情况。横坐标是查询序列中的二聚体长度，纵坐标是参考序列中的二聚体长度，颜色深浅表示错误率高低。单独的图是不区分二聚体种类的总体错误，子图则是细分各个二聚体种类的错误。
+**Indel size**
 
-![Heteropolymer Errors](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/homopolymer_and_dimer/dimer_heatmap_overall.png)
-![Heteropolymer Errors](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/homopolymer_and_dimer/dimer_heatmaps_subplot.png)
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Sequence_accuracy_05.png)
 
-## 总结
+此图展示了不同长度（bp）的插入（insertion）和缺失（deletion）错误事件发生比例的分布情况。横坐标是插入或缺失的长度（bp），纵坐标是该长度的插入或缺失错误事件在所有插入或缺失错误中的比例。
 
-通过这些模块的协同工作，用户可以高效地对基因组数据进行全面分析，并生成详细的报告。这些功能和图表能够帮助用户更好地理解和评估其测序数据的质量和覆盖情况，为后续的分析和研究提供重要参考。
+**Errors in read position**
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Sequence_accuracy_06.png)
+
+此图展示了随机抽样的read中错误事件的发生位置和发生频率，其中short reads（长度不超过6kb）部分按照长度降序排列，long reads（长度超过6kb）部分选取头、中、尾各2kb，且按照头部2kb的错误事件发生频率进行降序排列。每种随机抽取200条。
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Sequence_accuracy_07.png)
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Sequence_accuracy_08.png)
+
+此图展示read 5’端10kb范围内，各碱基位置的错误事件（events）发生频率和错误率（length）水平，注意图中实际展示结果以50bp一个窗口进行了平滑处理。
+
+#### Low complexity regions
+
+Homopolymer expansion/contraction
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_01.png)
+
+此图展示了不同长度的homopolymer区域在测序结果中发生的长度膨胀（expansion）或收缩（contraction）情况的相对误差分布。对于基因组中(X)*n的homopolymer区域，若在测序结果中仍然保持(X)*m的形式，如果长度一致，即m=n，则测序正确，若长度发生改变，即m≠n，则我们将这种情况成为发生expansion（m>n）或contraction（m<n）错误，除此之外的情况，都归为其他复杂情况（complex）。
+
+横坐标是参考序列中homopolymer区域的长度，纵坐标不同色带的宽度为不同错误情况的占比。
+
+左图是不区homopolymer区域碱基组成的总体错误情况，右图则是细分各个homopolymer区域碱基组成下，各自错误情况。
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_02.png)
+
+此图与上图相似，以不同的形式展示不同长度的homopolymer区域在测序结果中发生的长度膨胀（expansion）或收缩（contraction）情况的相对误差分布。
+
+横坐标是测序结果中的homopolymer区域长度，纵坐标是参考序列中的homopolymer区域长度，方块中的数字大写与颜色深浅表示对应情况下的比例高低。左图中明显颜色较深的对角线区域为横纵坐标取值相同，即长度检测正确的情况，该对角线以上，y>x，对应长度收缩（contraction）情况，该对角线以下，y<x，对应长度膨胀（expansion）情况。
+
+左图是不区homopolymer区域碱基组成的总体错误情况，右图则是细分各个homopolymer区域碱基组成下，各自错误情况。
+
+Heteropolymer expansion/contraction
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_03.png)
+
+与上面的homopolymer expansion/contraction部分类似，不过分析的目标区域为heteropolymer区域，即展示不同长度的heteropolymer区域在测序结果中发生的长度膨胀（expansion）或收缩（contraction）情况的相对误差分布。对于基因组中(XY)*n的heteropolymer区域，若在测序结果中仍然保持Y*i + (XY)*m + Y*j（i,j取值0或者1）的形式，如果长度一致，即2m+i+j=2n，则测序正确，若长度发生改变，即2m+i+j≠2n，则我们将这种情况成为发生expansion（2m+i+j>2n）或contraction（2m+i+j<2n）错误，除此之外的情况，都归为其他复杂情况（complex）。
+
+横坐标是参考序列中heteropolymer区域的长度，纵坐标不同色带的宽度为不同错误情况的占比。
+
+左图是不区heteropolymer区域碱基组成的总体错误情况，右图则是细分各个heteropolymer区域碱基组成下，各自错误情况。
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_04.png)
+
+此图与上图相似，以不同的形式展示不同长度的heteropolymer区域在测序结果中发生的长度膨胀（expansion）或收缩（contraction）情况的相对误差分布。
+
+横坐标是测序结果中的heteropolymer区域长度，纵坐标是参考序列中的heteropolymer区域长度，方块中的数字大写与颜色深浅表示对应情况下的比例高低。左图中明显颜色较深的对角线区域为横纵坐标取值相同，即长度检测正确的情况，该对角线以上，y>x，对应长度收缩（contraction）情况，该对角线以下，y<x，对应长度膨胀（expansion）情况。
+
+左图是不区heteropolymer区域碱基组成的总体错误情况，右图则是细分各个heteropolymer区域碱基组成下，各自错误情况。
+
+Errors near homo/heteropolymer
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_05.png)
+
+此图展示了Deletion、Insertion和Mismatch等错误类型事件中落在homo/heteropolymer区域附近的比重，用以估计homo/heteropolymer对不同错误类型事件的贡献度。这里“临近（near）”的定义为，落在homo/heteropolymer区域内，或者紧邻区间两侧，即只要与目标区间前后延伸1bp的区间有坐标重叠，就属于“临近”的情况。若一个错误事件落在homopolymer区间和heteropolymer区域的分界点等情况，例如落在AAAACAC的A碱基位置，则属于临近Homo/hetero的情况
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_06.png)
+
+此图展示了落在homopolymer区域附近的Deletion、Insertion和Mismatch等错误类型事件中，落在不同长度homopolymer区域附近的比重。一个错误事件
+
+## 名词解释
+
+**homo/heteropolymer**
+
+如下图所示，以(XY)*n形式出现的连续碱基组成的DNA片段，我们称之为Heteropolymer区域（n≥2）；以(X)*n形式出现的连续碱基组成的DNA片段，我们称之为Homopolymer区域（n≥3）
+
+![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/Glossary_homo_hetero.png)
+
+**N50**
+
+**N50长度**‌是评估基因组组装质量的一个重要指标，它反映了组装序列的长度分布情况。具体来说，N50是将所有组装得到的序列（无论是contig还是scaffold）按照长度从大到小排序后，从最长序列开始累加长度，直到累加的总长度超过整个基因组总长度的一半时，最后一个被累加的序列的长度即为N50长度。这个指标用于衡量基因组组装的质量，N50长度越长，说明组装出来的片段长度越长，从而在一定程度上证实了组装结果越好‌
+
+**read质量值**
+
+read质量值是其各碱基质量值的综合反映，一条read的质量值的计算方法为：先计算各碱基错误的均值q’ ，然后按照公式-10 log q’转换成Phred Q
