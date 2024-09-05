@@ -312,7 +312,7 @@ bamboo \
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_05.png)
 
-此图展示了Deletion、Insertion和Mismatch等错误类型事件中落在homo/heteropolymer区域附近的比重，用以估计homo/heteropolymer对不同错误类型事件的贡献度。这里“临近（near）”的定义为，落在homo/heteropolymer区域内，或者紧邻区间两侧，即只要与目标区间前后延伸1bp的区间有坐标重叠，就属于“临近”的情况。若一个错误事件落在homopolymer区间和heteropolymer区域的分界点等情况，例如落在AAAACAC的A碱基位置，则属于临近Homo/hetero的情况
+此图展示了Deletion、Insertion和Mismatch等错误类型事件中落在homo/heteropolymer区域附近的比重，用以估计homo/heteropolymer对不同错误类型事件的贡献度。这里“临近（near）”的定义为，落在homo/heteropolymer区域内，或者紧邻区间两侧，即只要与目标区间前后延伸1bp的区间有坐标重叠，就属于“临近”的情况。若一个错误事件落在homopolymer区间和heteropolymer区域的分界点等情况，例如落在AA<span style="color:red">AA</span>CAC 的<span style="color:red">A</span>碱基位置，则属于临近Homo/hetero的情况
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_06.png)
 
