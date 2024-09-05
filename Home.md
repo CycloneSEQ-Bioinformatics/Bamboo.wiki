@@ -14,19 +14,19 @@ Bamboo是一款专门为三代测序数据开发的质控工具，支持无参�
 
 分析完成后分别会得到以下结果：
 
-[Reference-free QC](#无参qc)：
+[Reference-free QC](#1-无参qc)：
 
-- [Sequencing summary](#sequencing-summary)：以表格形式展示从fastq文件统计得到的全局测序数据信息，包括Total reads、Total bases等；
-- [Sequence length](#sequence-length)：以图形可视化展示从fastq文件统计得到的read长度分布信息；
-- [Sequence quality](#sequence-quality)：以图形可视化展示从fastq文件统计得到的read/base测序质量分布信息；
-- [Sequence content](#sequence-content)：以图形可视化展示从fastq文件统计得到的read的碱基组成信息，包括A/T/C/G碱基组成、GC含量等；
+- [Sequencing summary](#11-sequencing-summary)：以表格形式展示从fastq文件统计得到的全局测序数据信息，包括Total reads、Total bases等；
+- [Sequence length](#12-sequence-length)：以图形可视化展示从fastq文件统计得到的read长度分布信息；
+- [Sequence quality](#13-sequence-quality)：以图形可视化展示从fastq文件统计得到的read/base测序质量分布信息；
+- [Sequence content](#14-sequence-content)：以图形可视化展示从fastq文件统计得到的read的碱基组成信息，包括A/T/C/G碱基组成、GC含量等；
 
-[Reference-based QC](#有参qc)：
+[Reference-based QC](#2-有参qc)：
 
-- [Mapping summary](#mapping-summary)：以表格形式展示从bam文件得到的全局比对信息，包括Total reads、Unmapped reads等；
-- [Coverage and bias](#coverage-and-bias)：以图形可视化展示从bam文件统计得到的基因组覆盖信息，包括全基因组覆盖度、覆盖度分布等；
-- [Sequence accuracy](#sequence-accuracy)：以图形可视化展示从bam文件统计得到的read准确率/一致性信息，包括read准确率分布、总体错误水平等；
-- [Low complexity regions](#low-complexity-regions)：以图形可视化展示从bam文件统计得到的低复杂度区域，即homo/heteropolymer区域的测序错误模式，以及它们对测序错误的贡献度；
+- [Mapping summary](#21-mapping-summary)：以表格形式展示从bam文件得到的全局比对信息，包括Total reads、Unmapped reads等；
+- [Coverage and bias](#22-coverage-and-bias)：以图形可视化展示从bam文件统计得到的基因组覆盖信息，包括全基因组覆盖度、覆盖度分布等；
+- [Sequence accuracy](#23-sequence-accuracy)：以图形可视化展示从bam文件统计得到的read准确率/一致性信息，包括read准确率分布、总体错误水平等；
+- [Low complexity regions](#24-low-complexity-regions)：以图形可视化展示从bam文件统计得到的低复杂度区域，即homo/heteropolymer区域的测序错误模式，以及它们对测序错误的贡献度；
 
 ## 安装
 
@@ -94,17 +94,17 @@ bamboo \
 
 ## 结果说明/解读
 
-我们提供了一个示例网页报告，你可以下载到本地后，用浏览器打开查看
+我们提供了一个[示例网页报告](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/test/data/Bamboo_report.combined.html)，你可以下载到本地后，用浏览器打开查看
 
-### 无参QC
+### 1. 无参QC
 
-#### Sequencing summary
+#### 1.1. Sequencing summary
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequencing_summary.png)
 
 相关统计数据保存在`<outdir>/sequence/fastq_overall_stat.txt`
 
-#### Sequence length
+#### 1.2. Sequence length
 
 **Sequence length**
 
@@ -118,13 +118,13 @@ bamboo \
 
 这张图展示了read长度与质量值的关系，横坐标表示read长度，纵坐标表示质量值。颜色深浅表示该位置（对应长度与质量）reads的密度，密集度越高颜色越深
 
-Cumulative base fraction
+**Cumulative base fraction**
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_length_03.png)
 
 这张图展示了read长度的累积碱基分数分布情况，即长度大于等于n bp的reads的总数据量占比。虚线位置表示这些reads的N50长度。
 
-#### Sequence quality
+#### 1.3. Sequence quality
 
 **Read quality**
 
@@ -132,7 +132,7 @@ Cumulative base fraction
 
 此图展示了reads质量值的分布情况。横坐标表示reads的质量值，纵坐标表示具有该质量值的reads数量。一条read的质量值的计算方法为：先计算各碱基错误的均值q’ ，然后按照公式-10 log q’转换成Phred Q
 
-Base quality in relative position
+**Base quality in relative position**
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefFree-Sequence_quality_02.png)
 
@@ -144,7 +144,7 @@ Base quality in relative position
 
 这两张图展示了reads首尾或5’/3’端1000 bp内，每个碱基位置的平均碱基质量值分布情况。x轴表示从5'端或3’端起始的相对位置，y轴表示该位置所有reads的平均碱基质量值。
 
-#### Sequence content
+#### 1.4. Sequence content
 
 **Base content in 5’/3’ ends**
 
@@ -172,15 +172,15 @@ Base quality in relative position
 
 以上两张图展示了平均每10kb区域内Homo/Heteropolymer事件的发生频率。横坐标表示Homo/Heteropolyme的长度，纵坐标表示不同种类Homo/Heteropolyme在每10kb内的发生次数
     
-### 有参QC
+### 2. 有参QC
 
-#### Mapping summary
+#### 2.1. Mapping summary
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Mapping_summary.png)
 
 相关统计数据保存在`<outdir>/alignment/bam_info.txt`
 
-#### Coverage and bias
+#### 2.2. Coverage and bias
 
 **Coverage along chromosomes**
 
@@ -212,7 +212,7 @@ Base quality in relative position
 
 注意，若在无参&有参QC分析模式下，默认会使用随机抽样的序列进行比对并进行下游的分析，故深度相关信息是基于该抽样结果得到的，并按照抽样比例进行了等比例放大，以近似估计原始全数据的情况，而非原始全数据，此时的深度相关的统计结果并不能完全反映原始全数据的真实情况，请注意！
 
-更为详细的说明，请查看Coverage along chromosomes部分
+更为详细的说明，请查看[Coverage along chromosomes](#22-coverage-and-bias)部分
 
 **GC content vs. coverage depth**
 
@@ -222,9 +222,9 @@ Base quality in relative position
 
 注意，若在无参&有参QC分析模式下，默认会使用随机抽样的序列进行比对并进行下游的分析，故深度相关信息是基于该抽样结果得到的，并按照抽样比例进行了等比例放大，以近似估计原始全数据的情况，而非原始全数据，此时的深度相关的统计结果并不能完全反映原始全数据的真实情况，请注意！
 
-更为详细的说明，请查看Coverage along chromosomes部分
+更为详细的说明，请查看[Coverage along chromosomes](#22-coverage-and-bias)部分
 
-#### Sequence accuracy
+#### 2.3. Sequence accuracy
 
 **Read accuracy**
 
@@ -270,13 +270,13 @@ Base quality in relative position
 
 此图展示read 5’端10kb范围内，各碱基位置的错误事件（events）发生频率和错误率（length）水平，注意图中实际展示结果以50bp一个窗口进行了平滑处理。
 
-#### Low complexity regions
+#### 2.4. Low complexity regions
 
-Homopolymer expansion/contraction
+**Homopolymer expansion/contraction**
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_01.png)
 
-此图展示了不同长度的homopolymer区域在测序结果中发生的长度膨胀（expansion）或收缩（contraction）情况的相对误差分布。对于基因组中(X)*n的homopolymer区域，若在测序结果中仍然保持(X)*m的形式，如果长度一致，即m=n，则测序正确，若长度发生改变，即m≠n，则我们将这种情况成为发生expansion（m>n）或contraction（m<n）错误，除此之外的情况，都归为其他复杂情况（complex）。
+此图展示了不同长度的homopolymer区域在测序结果中发生的长度膨胀（expansion）或收缩（contraction）情况的相对误差分布。对于基因组中(X)\*n的homopolymer区域，若在测序结果中仍然保持(X)\*m的形式，如果长度一致，即m=n，则测序正确，若长度发生改变，即m≠n，则我们将这种情况成为发生expansion（m>n）或contraction（m<n）错误，除此之外的情况，都归为其他复杂情况（complex）。
 
 横坐标是参考序列中homopolymer区域的长度，纵坐标不同色带的宽度为不同错误情况的占比。
 
@@ -290,11 +290,11 @@ Homopolymer expansion/contraction
 
 左图是不区homopolymer区域碱基组成的总体错误情况，右图则是细分各个homopolymer区域碱基组成下，各自错误情况。
 
-Heteropolymer expansion/contraction
+**Heteropolymer expansion/contraction**
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_03.png)
 
-与上面的homopolymer expansion/contraction部分类似，不过分析的目标区域为heteropolymer区域，即展示不同长度的heteropolymer区域在测序结果中发生的长度膨胀（expansion）或收缩（contraction）情况的相对误差分布。对于基因组中(XY)*n的heteropolymer区域，若在测序结果中仍然保持Y*i + (XY)*m + Y*j（i,j取值0或者1）的形式，如果长度一致，即2m+i+j=2n，则测序正确，若长度发生改变，即2m+i+j≠2n，则我们将这种情况成为发生expansion（2m+i+j>2n）或contraction（2m+i+j<2n）错误，除此之外的情况，都归为其他复杂情况（complex）。
+与上面的homopolymer expansion/contraction部分类似，不过分析的目标区域为heteropolymer区域，即展示不同长度的heteropolymer区域在测序结果中发生的长度膨胀（expansion）或收缩（contraction）情况的相对误差分布。对于基因组中(XY)*n的heteropolymer区域，若在测序结果中仍然保持Y\*i + (XY)\*m + Y\*j（i,j取值0或者1）的形式，如果长度一致，即2m+i+j=2n，则测序正确，若长度发生改变，即2m+i+j≠2n，则我们将这种情况成为发生expansion（2m+i+j>2n）或contraction（2m+i+j<2n）错误，除此之外的情况，都归为其他复杂情况（complex）。
 
 横坐标是参考序列中heteropolymer区域的长度，纵坐标不同色带的宽度为不同错误情况的占比。
 
@@ -308,7 +308,7 @@ Heteropolymer expansion/contraction
 
 左图是不区heteropolymer区域碱基组成的总体错误情况，右图则是细分各个heteropolymer区域碱基组成下，各自错误情况。
 
-Errors near homo/heteropolymer
+**Errors near homo/heteropolymer**
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_05.png)
 
