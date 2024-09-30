@@ -50,12 +50,14 @@ bamboo -i input1.fastq input2.fastq -o output_dir --sample_size 50000 --seed 123
 
 `--seed`：指定随机抽样过程的随机数种子；
 
+> 注意：无参QC无并行模式，故设置`-t`参数无效
+
 ### 有参QC模式
 
 若同时提供bam文件和ref.fa，则执行有参QC，命令示例如下：
 
 ```python
-   bamboo -b input.bam -r reference.fasta -o output_dir --realign
+bamboo -b input.bam -r reference.fasta -o output_dir --realign
 ```
 
 其中，
@@ -68,7 +70,7 @@ bamboo -i input1.fastq input2.fastq -o output_dir --sample_size 50000 --seed 123
 
 `--realign`：调用minimap2进行重新比对；
 
-> 注意：无参QC无并行模式，故设置`-t`参数无效
+`-t/--threads`：指定**有参QC**的并行线程数。注意，该参数仅在执行有参QC时有效；
 
 ### 无参&有参QC模式
 
