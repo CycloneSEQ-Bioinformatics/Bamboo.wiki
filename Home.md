@@ -68,6 +68,8 @@ bamboo -i input1.fastq input2.fastq -o output_dir --sample_size 50000 --seed 123
 
 `--realign`：调用minimap2进行重新比对；
 
+> 注意：无参QC无并行模式，故设置`-t`参数无效
+
 ### 无参&有参QC模式
 
 若同时提供fastq文件和ref.fa，则执行无参&有参QC，命令示例如下：
@@ -79,18 +81,18 @@ bamboo \
 --sample_size 10000 \
 -t 4 \
 --align_all \
---minimap2_args "-ax map-ont --eqx --secondary=no -t 8"
+--minimap2_args "-ax map-ont --eqx --secondary=no"
 ```
 
 其中，
 
 `-o/--output_dir`：指定输出目录，会在该目录下创建两个分别名叫sequence和alignment的子目录来保存分析结果；
 
-`-t/--threads`：指定并行线程数；
+`-t/--threads`：指定**有参QC**的并行线程数。注意，该参数仅在执行有参QC时有效。该参数的设定会对minimap2运行产生影响，即若在`--minimap2_args`未设定线程数，则会将其设为与`-t`的值一致；
 
 `--align_all`：在执行有参QC之前，会调用minimap2执行参考基因组比对，默认情况下使用抽样后的fastq文件进行比对，若设置该参数，则会使用原始fastq文件进行比对；
 
-`--minimap2_args`：设置调用minimap2执行参考基因组比对时的参数组合，默认为“`-ax map-ont --eqx --secondary=no -t 8`”；
+`--minimap2_args`：设置调用minimap2执行参考基因组比对时的参数组合，默认为“`-ax map-ont --eqx --secondary=no`；
 
 ## 结果说明/解读
 
