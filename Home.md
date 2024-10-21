@@ -196,9 +196,11 @@ bamboo \
 
 （1）由于图片分辨率的原因，不可能展示原始每个碱基的实际覆盖深度，故实际展示的覆盖深度为一定窗口内的平均覆盖深度。
 
-（2）为了提供更为有信息的统计结果，会对过短的染色体或contig进行过滤而不展示。
+（2）为了提供更为有信息的统计结果，会对过短的染色体或contig（长度短于最长染色体的1%）进行过滤而不展示。
 
-（3）若在无参&有参QC分析模式下，默认会使用随机抽样的序列进行比对并进行下游的分析，故深度相关信息是基于该抽样结果得到的，并按照抽样比例进行了等比例放大，以近似估计原始全数据的情况，而非原始全数据，此时的深度相关的统计结果并不能完全反映原始全数据的真实情况，请注意！为此，我们在网页报告的对应部分，以更为醒目的方式给出了提示：
+（3）图中展示的覆盖深度为基于全基因组平均深度**标准化**后的，即若全基因组平均深度为5X，某一区域的深度为10X，其则标准化后深度为2X。
+
+（4）若在无参&有参QC分析模式下，默认会使用随机抽样的序列进行比对并进行下游的分析，故深度相关信息是基于该抽样结果得到的，并按照抽样比例进行了等比例放大，以近似估计原始全数据的情况，而非原始全数据，此时的深度相关的统计结果并不能完全反映原始全数据的真实情况，请注意！为此，我们在网页报告的对应部分，以更为醒目的方式给出了提示：
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Coverage_bias_02.png)
 
@@ -316,11 +318,11 @@ bamboo \
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_05.png)
 
-此图展示了Deletion、Insertion和Mismatch等错误类型事件中落在homo/heteropolymer区域附近的比重，用以估计homo/heteropolymer对不同错误类型事件的贡献度。这里“临近（near）”的定义为，落在homo/heteropolymer区域内，或者紧邻区间两侧，即只要与目标区间前后延伸1bp的区间有坐标重叠，就属于“临近”的情况。若一个错误事件落在homopolymer区间和heteropolymer区域的分界点等情况，例如落在AA**AA**CAC 的**A**碱基位置，则属于临近Homo/hetero的情况
+此图展示了Deletion、Insertion和Mismatch等错误类型事件中落在homo/heteropolymer区域附近的累计长度比重，用以估计homo/heteropolymer对不同错误类型事件的贡献度。这里“临近（near）”的定义为，落在homo/heteropolymer区域内，或者紧邻区间两侧，即只要与目标区间前后延伸1bp的区间有坐标重叠，就属于“临近”的情况。若一个错误事件落在homopolymer区间和heteropolymer区域的分界点等情况，例如落在AA**AA**CAC 的**A**碱基位置，则属于临近Homo/hetero的情况
 
 ![](https://github.com/CycloneSEQ-Bioinformatics/Bamboo/blob/main/images/RefBased-Low_complex_regions_06.png)
 
-此图展示了落在homopolymer区域附近的Deletion、Insertion和Mismatch等错误类型事件中，落在不同长度homopolymer区域附近的比重。一个错误事件
+此图展示了落在homopolymer区域附近的Deletion、Insertion和Mismatch等错误类型事件中，落在不同长度homopolymer区域附近的累计长度比重。一个错误事件若落在多个homopolymer区域附近，则长度为多个homopolymer区域长度的加和。
 
 ## 名词解释
 
